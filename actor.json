@@ -1,0 +1,8 @@
+{
+    "actorSpecification": 1,
+    "name": "http-download-to-zip",
+    "title": "HTTP Download → ZIP → Apify Storage",
+    "description": "מוריד קובץ מקישור HTTP, דוחס לזיפ ומעלה לאחסון Apify",
+    "version": "1.0",
+    "input": "./input_schema.json"
+}

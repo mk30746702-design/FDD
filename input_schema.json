@@ -1,0 +1,37 @@
+{
+    "title": "HTTP Download to ZIP",
+    "type": "object",
+    "schemaVersion": 1,
+    "properties": {
+        "downloadUrl": {
+            "title": "קישור הורדה",
+            "description": "קישור HTTP/HTTPS להורדת הקובץ",
+            "type": "string",
+            "editor": "textfield"
+        },
+        "filename": {
+            "title": "שם הקובץ (אופציונלי)",
+            "description": "שם הקובץ המורד. אם לא מוגדר, ייגזר מה-URL.",
+            "type": "string",
+            "editor": "textfield"
+        },
+        "uploadToKeyValueStore": {
+            "title": "העלה ZIP ל-Key-Value Store",
+            "type": "boolean",
+            "default": true
+        },
+        "uploadToDataset": {
+            "title": "העלה מטא-דאטה ל-Dataset",
+            "type": "boolean",
+            "default": true
+        },
+        "timeout": {
+            "title": "זמן timeout (שניות)",
+            "type": "integer",
+            "default": 3600,
+            "minimum": 60,
+            "maximum": 7200
+        }
+    },
+    "required": ["downloadUrl"]
+}
