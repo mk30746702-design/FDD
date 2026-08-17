@@ -1,5 +1,5 @@
 {
-    "title": "HTTP Download to ZIP",
+    "title": "HTTP Download to ZIP + Backblaze B2",
     "type": "object",
     "schemaVersion": 1,
     "properties": {
@@ -15,11 +15,31 @@
             "type": "string",
             "editor": "textfield"
         },
+        "b2KeyId": {
+            "title": "Backblaze Key ID",
+            "description": "ה-applicationKeyId של Backblaze B2",
+            "type": "string",
+            "editor": "textfield",
+            "isSecret": true
+        },
+        "b2ApplicationKey": {
+            "title": "Backblaze Application Key",
+            "description": "ה-applicationKey של Backblaze B2",
+            "type": "string",
+            "editor": "textfield",
+            "isSecret": true
+        },
+        "b2BucketName": {
+            "title": "שם הדלי ב-Backblaze",
+            "description": "שם ה-Bucket ב-Backblaze B2 שאליו יועלה הקובץ",
+            "type": "string",
+            "editor": "textfield"
+        },
         "uploadToKeyValueStore": {
-            "title": "העלה ZIP ל-Key-Value Store",
-            "description": "האם להעלות את קובץ ה-ZIP ל-Key-Value Store של Apify?",
+            "title": "העלה ZIP ל-Apify Key-Value Store",
+            "description": "האם להעלות את קובץ ה-ZIP גם ל-Key-Value Store של Apify?",
             "type": "boolean",
-            "default": true
+            "default": false
         },
         "uploadToDataset": {
             "title": "העלה מטא-דאטה ל-Dataset",
@@ -36,5 +56,5 @@
             "maximum": 7200
         }
     },
-    "required": ["downloadUrl"]
+    "required": ["downloadUrl", "b2KeyId", "b2ApplicationKey", "b2BucketName"]
 }
