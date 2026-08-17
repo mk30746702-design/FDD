@@ -17,16 +17,19 @@
         },
         "uploadToKeyValueStore": {
             "title": "העלה ZIP ל-Key-Value Store",
+            "description": "האם להעלות את קובץ ה-ZIP ל-Key-Value Store של Apify?",
             "type": "boolean",
             "default": true
         },
         "uploadToDataset": {
             "title": "העלה מטא-דאטה ל-Dataset",
+            "description": "האם להעלות מידע על ההורדה ל-Dataset של Apify?",
             "type": "boolean",
             "default": true
         },
         "timeout": {
             "title": "זמן timeout (שניות)",
+            "description": "זמן המתנה מקסימלי להורדה בשניות (ברירת מחדל: 3600)",
             "type": "integer",
             "default": 3600,
             "minimum": 60,
