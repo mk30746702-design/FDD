@@ -96,8 +96,8 @@ async def b2_find_bucket_id(api_url: str, auth_token: str, account_id: str, buck
         return buckets[0]["bucketId"]
 
 
-async def b2_upload_file(upload_url: str, upload_auth_token: str, filename: str, file_path: str) -> dict:
-    """Upload a file to Backblaze B2 by streaming from disk."""
+async def b2_upload_file(api_url: str, auth_token: str, bucket_id: str, filename: str, file_path: str, max_retries: int = 5) -> dict:
+    """Upload a file to Backblaze B2 by streaming from disk, with retry."""
     import hashlib
     safe_name = safe_filename(filename)
     file_size = os.path.getsize(file_path)
@@ -111,30 +111,43 @@ async def b2_upload_file(upload_url: str, upload_auth_token: str, filename: str,
 
     print(f"🚀 Uploading to Backblaze B2: {safe_name} ({file_size / 1024**2:.2f} MB)...")
 
-    async def async_file_generator():
-        async with aiofiles.open(file_path, "rb") as f:
-            while True:
-                chunk = await f.read(8 * 1024 * 1024)
-                if not chunk:
-                    break
-                yield chunk
+    for attempt in range(1, max_retries + 1):
+        try:
+            # Get a fresh upload URL for each attempt
+            upload_info = await b2_get_upload_url(api_url, auth_token, bucket_id)
+            upload_url = upload_info["uploadUrl"]
+            upload_auth_token = upload_info["authorizationToken"]
 
-    async with httpx.AsyncClient(timeout=httpx.Timeout(7200)) as client:
-        response = await client.post(
-            upload_url,
-            headers={
-                "Authorization": upload_auth_token,
-                "X-Bz-File-Name": safe_name,
-                "Content-Type": "application/zip",
-                "Content-Length": str(file_size),
-                "X-Bz-Content-Sha1": sha1_hex,
-            },
-            content=async_file_generator()
-        )
-        response.raise_for_status()
-        result = response.json()
-        print(f"✅ Uploaded to B2: {result.get('fileName')}")
-        return result
+            async def async_file_generator():
+                async with aiofiles.open(file_path, "rb") as f:
+                    while True:
+                        chunk = await f.read(8 * 1024 * 1024)
+                        if not chunk:
+                            break
+                        yield chunk
+
+            async with httpx.AsyncClient(timeout=httpx.Timeout(7200)) as client:
+                response = await client.post(
+                    upload_url,
+                    headers={
+                        "Authorization": upload_auth_token,
+                        "X-Bz-File-Name": safe_name,
+                        "Content-Type": "application/zip",
+                        "Content-Length": str(file_size),
+                        "X-Bz-Content-Sha1": sha1_hex,
+                    },
+                    content=async_file_generator()
+                )
+                response.raise_for_status()
+                result = response.json()
+                print(f"✅ Uploaded to B2: {result.get('fileName')}")
+                return result
+        except Exception as e:
+            print(f"⚠️  Attempt {attempt}/{max_retries} failed: {e}")
+            if attempt == max_retries:
+                raise
+            await asyncio.sleep(5 * attempt)
+            print(f"🔄 Retrying...")
 
 
 async def main():
@@ -197,13 +210,10 @@ async def main():
                 account_id = b2_auth["accountId"]
 
                 bucket_id = await b2_find_bucket_id(api_url, auth_token, account_id, b2_bucket_name)
-                upload_info = await b2_get_upload_url(api_url, auth_token, bucket_id)
 
                 b2_result = await b2_upload_file(
-                    upload_info["uploadUrl"],
-                    upload_info["authorizationToken"],
-                    zip_name,
-                    zip_path
+                    api_url, auth_token, bucket_id,
+                    zip_name, zip_path
                 )
 
                 result_data["b2_file_id"] = b2_result.get("fileId")
