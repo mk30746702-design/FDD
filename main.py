@@ -96,24 +96,37 @@ async def b2_find_bucket_id(api_url: str, auth_token: str, account_id: str, buck
         return buckets[0]["bucketId"]
 
 
-async def b2_upload_file(upload_url: str, upload_auth_token: str, filename: str, data: bytes) -> dict:
-    """Upload a file to Backblaze B2."""
+async def b2_upload_file(upload_url: str, upload_auth_token: str, filename: str, file_path: str) -> dict:
+    """Upload a file to Backblaze B2 by streaming from disk."""
     import hashlib
-    sha1 = hashlib.sha1(data).hexdigest()
     safe_name = safe_filename(filename)
+    file_size = os.path.getsize(file_path)
 
-    print(f"🚀 Uploading to Backblaze B2: {safe_name} ({len(data) / 1024**2:.2f} MB)...")
-    async with httpx.AsyncClient(timeout=3600) as client:
+    print(f"🔢 Computing SHA1...")
+    sha1 = hashlib.sha1()
+    with open(file_path, "rb") as f:
+        for chunk in iter(lambda: f.read(8 * 1024 * 1024), b""):
+            sha1.update(chunk)
+    sha1_hex = sha1.hexdigest()
+
+    print(f"🚀 Uploading to Backblaze B2: {safe_name} ({file_size / 1024**2:.2f} MB)...")
+
+    def file_generator():
+        with open(file_path, "rb") as f:
+            while chunk := f.read(8 * 1024 * 1024):
+                yield chunk
+
+    async with httpx.AsyncClient(timeout=httpx.Timeout(7200)) as client:
         response = await client.post(
             upload_url,
             headers={
                 "Authorization": upload_auth_token,
                 "X-Bz-File-Name": safe_name,
                 "Content-Type": "application/zip",
-                "Content-Length": str(len(data)),
-                "X-Bz-Content-Sha1": sha1,
+                "Content-Length": str(file_size),
+                "X-Bz-Content-Sha1": sha1_hex,
             },
-            content=data
+            content=file_generator()
         )
         response.raise_for_status()
         result = response.json()
@@ -162,10 +175,6 @@ async def main():
             os.remove(raw_path)
             print("🗑️  Raw file deleted to free disk space")
 
-            # 4. Read ZIP into memory
-            async with aiofiles.open(zip_path, "rb") as f:
-                zip_bytes = await f.read()
-
             result_data = {
                 "success": True,
                 "timestamp": datetime.now().isoformat(),
@@ -177,7 +186,7 @@ async def main():
                 "content_type": dl_info["content_type"],
             }
 
-            # 5. Optionally upload to Backblaze B2
+            # 4. Optionally upload to Backblaze B2 (streaming from disk)
             if upload_to_b2:
                 b2_auth = await b2_authorize(b2_key_id, b2_app_key)
                 api_url = b2_auth["apiUrl"]
@@ -191,7 +200,7 @@ async def main():
                     upload_info["uploadUrl"],
                     upload_info["authorizationToken"],
                     zip_name,
-                    zip_bytes
+                    zip_path
                 )
 
                 result_data["b2_file_id"] = b2_result.get("fileId")
@@ -200,11 +209,13 @@ async def main():
             else:
                 print("⚠️  Skipping B2 upload (no credentials provided)")
 
-            # 6. Optionally upload to Apify KVS
+            # 5. Optionally upload to Apify KVS (streaming from disk)
             if upload_to_kvs:
                 print("📦 Uploading ZIP to Apify Key-Value Store...")
                 kvs = await actor.open_key_value_store()
                 kvs_key = safe_filename(zip_name)
+                async with aiofiles.open(zip_path, "rb") as f:
+                    zip_bytes = await f.read()
                 await kvs.set_value(kvs_key, zip_bytes, content_type="application/zip")
                 result_data["kvs_key"] = kvs_key
                 print(f"✅ Uploaded to KVS: {kvs_key}")
