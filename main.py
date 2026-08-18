@@ -111,9 +111,12 @@ async def b2_upload_file(upload_url: str, upload_auth_token: str, filename: str,
 
     print(f"🚀 Uploading to Backblaze B2: {safe_name} ({file_size / 1024**2:.2f} MB)...")
 
-    def file_generator():
-        with open(file_path, "rb") as f:
-            while chunk := f.read(8 * 1024 * 1024):
+    async def async_file_generator():
+        async with aiofiles.open(file_path, "rb") as f:
+            while True:
+                chunk = await f.read(8 * 1024 * 1024)
+                if not chunk:
+                    break
                 yield chunk
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(7200)) as client:
@@ -126,7 +129,7 @@ async def b2_upload_file(upload_url: str, upload_auth_token: str, filename: str,
                 "Content-Length": str(file_size),
                 "X-Bz-Content-Sha1": sha1_hex,
             },
-            content=file_generator()
+            content=async_file_generator()
         )
         response.raise_for_status()
         result = response.json()
