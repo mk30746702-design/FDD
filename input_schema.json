@@ -56,5 +56,5 @@
             "maximum": 7200
         }
     },
-    "required": ["downloadUrl", "b2KeyId", "b2ApplicationKey", "b2BucketName"]
+    "required": ["downloadUrl"]
 }

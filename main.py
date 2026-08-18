@@ -140,10 +140,7 @@ async def main():
             await actor.fail()
             return
 
-        if not all([b2_key_id, b2_app_key, b2_bucket_name]):
-            print("❌ Missing Backblaze B2 credentials.")
-            await actor.fail()
-            return
+        upload_to_b2 = all([b2_key_id, b2_app_key, b2_bucket_name])
 
         if not filename:
             filename = Path(download_url.split("?")[0]).name or "downloaded_file"
@@ -180,25 +177,28 @@ async def main():
                 "content_type": dl_info["content_type"],
             }
 
-            # 5. Upload to Backblaze B2
-            b2_auth = await b2_authorize(b2_key_id, b2_app_key)
-            api_url = b2_auth["apiUrl"]
-            auth_token = b2_auth["authorizationToken"]
-            account_id = b2_auth["accountId"]
+            # 5. Optionally upload to Backblaze B2
+            if upload_to_b2:
+                b2_auth = await b2_authorize(b2_key_id, b2_app_key)
+                api_url = b2_auth["apiUrl"]
+                auth_token = b2_auth["authorizationToken"]
+                account_id = b2_auth["accountId"]
 
-            bucket_id = await b2_find_bucket_id(api_url, auth_token, account_id, b2_bucket_name)
-            upload_info = await b2_get_upload_url(api_url, auth_token, bucket_id)
+                bucket_id = await b2_find_bucket_id(api_url, auth_token, account_id, b2_bucket_name)
+                upload_info = await b2_get_upload_url(api_url, auth_token, bucket_id)
 
-            b2_result = await b2_upload_file(
-                upload_info["uploadUrl"],
-                upload_info["authorizationToken"],
-                zip_name,
-                zip_bytes
-            )
+                b2_result = await b2_upload_file(
+                    upload_info["uploadUrl"],
+                    upload_info["authorizationToken"],
+                    zip_name,
+                    zip_bytes
+                )
 
-            result_data["b2_file_id"] = b2_result.get("fileId")
-            result_data["b2_file_name"] = b2_result.get("fileName")
-            result_data["b2_bucket"] = b2_bucket_name
+                result_data["b2_file_id"] = b2_result.get("fileId")
+                result_data["b2_file_name"] = b2_result.get("fileName")
+                result_data["b2_bucket"] = b2_bucket_name
+            else:
+                print("⚠️  Skipping B2 upload (no credentials provided)")
 
             # 6. Optionally upload to Apify KVS
             if upload_to_kvs:
